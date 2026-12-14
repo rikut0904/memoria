@@ -8,7 +8,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build -o /app/bin/server ./cmd/server
 RUN CGO_ENABLED=0 GOOS=linux go build -o /app/bin/create-admin ./cmd/create-admin
 RUN CGO_ENABLED=0 GOOS=linux go build -o /app/bin/migrate ./cmd/migrate
 
-FROM alpine:3.24
+FROM alpine:3.25
 WORKDIR /app
 RUN apk add --no-cache tzdata \
     && adduser -D appuser
