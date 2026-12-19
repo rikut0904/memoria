@@ -99,7 +99,7 @@ export default function Subscription() {
                   : "現在の契約期間は " + end + " までです。"
                 : manage
                   ? "Stripe でお支払い状況をご確認ください。"
-                  : "Premium の月額料金は、Stripe の申込画面で確認できます。")}
+                  : "Premium ではアプリ内の広告が非表示になります。月額料金は Stripe で確認できます。")}
         </p>
       </div>
       {!pending && (

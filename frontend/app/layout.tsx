@@ -5,6 +5,7 @@ import "./globals.css";
 import TokenBridge from "./token-bridge";
 import LogoutSync from "./logout-sync";
 import SiteFooter from "@/components/SiteFooter";
+import PlanAds from "@/components/PlanAds";
 
 const siteTitle = "思い出memoria";
 const siteDescription =
@@ -48,13 +49,9 @@ export default function RootLayout({
           data-website-id="a9e84c25-b00e-4991-a1d8-38d5b314563b"
         ></script>
         <GoogleAnalytics gaId="G-WLKP58YCP3" />
-        <script
-          async
-          src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-6748867170638544"
-          crossOrigin="anonymous"
-        ></script>
       </head>
       <body>
+        <PlanAds />
         <Suspense fallback={null}>
           <TokenBridge />
         </Suspense>
