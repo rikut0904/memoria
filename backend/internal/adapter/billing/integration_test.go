@@ -129,4 +129,51 @@ func TestBillingFlow(t *testing.T) {
 			t.Errorf("wrong status for %d: %+v", u.ID, u.Subscription)
 		}
 	}
+
+	setGrant := func(role, id, body string, want int) {
+		t.Helper()
+		req := httptest.NewRequest("PATCH", "/", strings.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		w := httptest.NewRecorder()
+		c := e.NewContext(req, w)
+		c.SetParamNames("id")
+		c.SetParamValues(id)
+		c.Set("user", &model.User{BaseModel: model.BaseModel{ID: 3}, Role: role})
+		if err := h.SetComplimentary(c); err != nil || w.Code != want {
+			t.Fatalf("grant %s: %v, HTTP %d", id, err, w.Code)
+		}
+	}
+	checkGrant := func(id uint, plan string, granted bool) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		if err := h.Get(e.NewContext(httptest.NewRequest("GET", "/", nil), w), id); err != nil {
+			t.Fatal(err)
+		}
+		var result billing.Status
+		if err := json.Unmarshal(w.Body.Bytes(), &result); err != nil || result.Plan != plan || result.Complimentary != granted {
+			t.Fatalf("user %d: %v %s", id, err, w.Body.String())
+		}
+	}
+	const grant = `{"enabled":true}`
+	const revoke = `{"enabled":false}`
+	setGrant("member", "2", grant, 403)
+	setGrant("admin", "2", "{}", 400)
+	setGrant("admin", "99", grant, 404)
+	checkGrant(2, "free", false)
+	setGrant("admin", "2", grant, 204)
+	setGrant("admin", "2", grant, 204)
+	checkGrant(2, "premium", true)
+	w = httptest.NewRecorder()
+	c := e.NewContext(httptest.NewRequest("POST", "/", nil), w)
+	c.Set("user", &model.User{BaseModel: model.BaseModel{ID: 2}})
+	if err := h.Session(false)(c); err != nil || w.Code != 409 {
+		t.Fatal(err, w.Code)
+	}
+	setGrant("admin", "2", revoke, 204)
+	checkGrant(2, "free", false)
+	setGrant("admin", "1", grant, 204)
+	checkGrant(1, "premium", true)
+	session(true)
+	setGrant("admin", "1", revoke, 204)
+	checkGrant(1, "premium", false)
 }

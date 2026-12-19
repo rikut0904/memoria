@@ -6,6 +6,7 @@ import api from "@/lib/api";
 
 type Plan = {
   enabled: boolean;
+  complimentary: boolean;
   plan: "free" | "premium";
   status: string;
   current_period_end: string | null;
@@ -56,7 +57,7 @@ export default function Subscription() {
   }, []);
 
   if (!plan) return message ? <p role="alert">{message}</p> : null;
-  if (!plan.enabled) return null;
+  if (!plan.enabled && !plan.complimentary) return null;
   const manage = !["none", "canceled", "incomplete_expired"].includes(
     plan.status,
   );
@@ -64,6 +65,12 @@ export default function Subscription() {
   const end =
     plan.current_period_end &&
     new Date(plan.current_period_end).toLocaleDateString("ja-JP");
+
+  const benefitMessage = plan.complimentary
+    ? manage
+      ? "無料特典が付与されています。既存の契約と請求は継続します。Stripe で契約内容をご確認ください。"
+      : "管理者から無料特典が付与されています。"
+    : "";
 
   async function openStripe() {
     setBusy(true);
@@ -91,6 +98,7 @@ export default function Subscription() {
         </h2>
         <p className="mt-2 text-sm leading-6 text-gray-600" role="status">
           {message ||
+            benefitMessage ||
             (pending
               ? "契約状況を確認しています…"
               : premium && end
@@ -102,7 +110,7 @@ export default function Subscription() {
                   : "Premium の月額料金は、Stripe の申込画面で確認できます。")}
         </p>
       </div>
-      {!pending && (
+      {!pending && plan.enabled && (!plan.complimentary || manage) && (
         <button
           type="button"
           disabled={busy}
