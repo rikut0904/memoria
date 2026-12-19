@@ -130,6 +130,8 @@ func RegisterRoutes(
 	// Protected routes
 	protected := api.Group("", authMiddleware.RequireAuth)
 	protected.GET("/me", userHandler.GetMe)
+	protected.POST("/subscriptions/checkout", billingHandler.Session(false))
+	protected.POST("/subscriptions/portal", billingHandler.Session(true))
 	protected.GET("/me/subscription", func(c echo.Context) error {
 		user, ok := c.Get("user").(*model.User)
 		if !ok || user == nil {

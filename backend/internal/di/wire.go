@@ -113,7 +113,9 @@ func BuildServer(cfg config.Config) (*echo.Echo, error) {
 	// Register routes
 	subscriptions := billing.Handler{DB: db, Secret: os.Getenv("STRIPE_WEBHOOK_SECRET"), Price: os.Getenv("STRIPE_PRICE_ID")}
 	if key := os.Getenv("STRIPE_SECRET_KEY"); key != "" {
-		subscriptions.Retrieve = stripe.NewClient(key).V1Subscriptions.Retrieve
+		subscriptions.Client = stripe.NewClient(key)
+		subscriptions.Frontend = cfg.FrontendBaseURL
+		subscriptions.Retrieve = subscriptions.Client.V1Subscriptions.Retrieve
 	}
 	http.RegisterRoutes(
 		e,

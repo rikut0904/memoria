@@ -17,6 +17,8 @@ import (
 )
 
 type Handler struct {
+	Client        *stripe.Client
+	Frontend      string
 	DB            *gorm.DB
 	Secret, Price string
 	Retrieve      func(context.Context, string, *stripe.SubscriptionRetrieveParams) (*stripe.Subscription, error)
@@ -129,5 +131,8 @@ func (h Handler) Get(c echo.Context, userID uint) error {
 		return c.NoContent(500)
 	}
 	c.Response().Header().Set("Cache-Control", "private, no-store")
-	return c.JSON(http.StatusOK, s.status(time.Now()))
+	return c.JSON(http.StatusOK, struct {
+		Status
+		Enabled bool `json:"enabled"`
+	}{s.status(time.Now()), h.ready()})
 }
