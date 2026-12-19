@@ -82,13 +82,15 @@ export default function TripsPage() {
           {getCurrentGroupName() && (
             <h1 className="mb-0">{getCurrentGroupName()}</h1>
           )}
-          <button
-            type="button"
-            onClick={() => router.push(`/${groupIdParam}/trips/new`)}
-            className="w-full rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:w-auto"
-          >
-            新規旅行
-          </button>
+          {trips.length > 0 && (
+            <button
+              type="button"
+              onClick={() => router.push(`/${groupIdParam}/trips/new`)}
+              className="w-full rounded-lg bg-primary-600 px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-primary-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500 sm:w-auto"
+            >
+              新規旅行
+            </button>
+          )}
         </div>
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg mb-6">
@@ -96,10 +98,28 @@ export default function TripsPage() {
           </div>
         )}
 
-        {trips.length === 0 ? (
-          <div className="card text-center text-gray-500">
-            旅行が登録されていません
-          </div>
+        {error ? null : trips.length === 0 ? (
+          <section className="grid overflow-hidden rounded-2xl border border-[var(--card-border)] bg-[var(--card-background)] md:grid-cols-2">
+            <div
+              aria-hidden="true"
+              className="aspect-[12/7] bg-[url('/img/coast.svg')] bg-cover bg-center md:order-last md:aspect-auto md:min-h-80"
+            />
+            <div className="self-center px-6 py-8 sm:p-10 lg:p-14">
+              <h2 className="text-xl! font-semibold sm:text-2xl!">
+                次はどこへ行こう？
+              </h2>
+              <p className="mt-3 text-sm leading-7 text-[var(--text-body)] sm:text-base">
+                日程を決めて、みんなで行きたい場所を持ち寄りましょう。
+              </p>
+              <button
+                type="button"
+                onClick={() => router.push(`/${groupIdParam}/trips/new`)}
+                className="mt-6 w-full rounded-lg bg-primary-800 px-5 py-3 text-sm font-semibold text-white hover:bg-primary-900 focus-visible:outline-2 focus-visible:outline-offset-4 sm:w-auto"
+              >
+                最初の旅行を計画する
+              </button>
+            </div>
+          </section>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
             {trips.map((trip) => (
