@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 350">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#bdb9e4"/><stop offset=".65" stop-color="#ffd5bb"/>
+    </linearGradient>
+    <g id="car">
+      <rect width="118" height="41" rx="6" fill="#fff3d9"/>
+      <path fill="#dd6551" d="M0 25h118v10H0z"/>
+      <path fill="#3e405d" d="M6 7h12v28H6zM100 7h12v28h-12zM23 8h21v13H23zM48 8h21v13H48zM73 8h22v13H73z"/>
+      <path stroke="#62617c" stroke-width="5" d="M10 0h98M12 43h18m58 0h18"/>
+    </g>
+    <path id="pine" d="M0 0l-13 38h6l-11 23h36L7 38h6z"/>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h600v350H0z"/>
+  <circle cx="404" cy="138" r="55" fill="#fff2c9"/>
+  <path fill="#fff3e1" opacity=".72" d="M48 89q8-14 30-12 30-47 64-7 27-6 39 11l68 8zm391 16q16-10 42-10 28-35 55-3 28-1 41 13z"/>
+  <path fill="none" stroke="#595376" stroke-width="3" d="M292 92q12 0 17 8 5-11 16-12m4-22q9 0 13 6 4-7 12-8"/>
+  <path fill="#a295bf" d="M0 160l98-35 40 13 54-22 85 49 43-7 86 30 133-26 61 10v50H0z"/>
+  <path fill="#736e9f" d="M0 144q53-7 128 46l54-9 117 32H0zm600 10-52 9-74 38h126z"/>
+  <path fill="#7297ae" d="M0 201h600v149H0z"/>
+  <path stroke="#ffdeb6" stroke-width="4" stroke-linecap="round" d="M347 206h113m-85 9h60m-84 11h87m-56 12h23m10 0h25m-73 12h45"/>
+  <path fill="#494763" d="M0 231h600v24H0zm69 22h39v97H69zm149 0h39v97h-39zm149 0h39v97h-39zm149 0h39v97h-39z"/>
+  <path stroke="#494763" stroke-width="10" d="M0 318q0-67 68-67m38 67a56 67 0 01112 0m38 0a56 67 0 01112 0m38 0a56 67 0 01112 0m38 0q0-67 50-67" fill="none"/>
+  <g transform="translate(86 185)"><use href="#car"/><use href="#car" x="121"/><use href="#car" x="242"/></g>
+  <g fill="#353851">
+    <path d="M0 222q91 29 158 94l179 34H0zm600 39q-75 7-173 89h173z"/>
+    <use href="#pine" transform="translate(24 112) scale(2.5)"/><use href="#pine" transform="translate(72 171) scale(1.8)"/>
+    <use href="#pine" x="114" y="232"/><use href="#pine" transform="translate(569 150) scale(2.4)"/><use href="#pine" transform="translate(522 207) scale(1.6)"/>
+  </g>
+</svg>
