@@ -1,7 +1,13 @@
 # Subscription
 
 ## Status
-- 未実装
+- 契約状態の照会と Stripe 通知の受信を実装。Checkout、顧客の紐付け、Portal は未実装。
+
+## 契約状態の同期
+
+マイグレーション 0003 を適用し、バックエンドに `STRIPE_SECRET_KEY`、`STRIPE_WEBHOOK_SECRET`、`STRIPE_PRICE_ID` を設定する。Stripe の通知先は `POST /api/webhooks/stripe`（API バージョン 2025-08-27.basil）。`customer.subscription` の created、updated、deleted、paused、resumed を購読する。
+
+Checkout 開始前に認証済みユーザーと Stripe Customer の対応を billing_customers に保存する必要がある。未登録の顧客の通知は無視する。署名検証後に Stripe から最新状態を取得し、対象価格の契約のみを保存する。`GET /api/me/subscription` では active または trialing かつ期間内の契約を Premium と判定する。支払い失敗時の猶予期間は未実装。
 
 ## Overview
 Stripeを利用したサブスクリプション機能。

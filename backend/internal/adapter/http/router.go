@@ -1,6 +1,8 @@
 package http
 
 import (
+	"memoria/internal/adapter/billing"
+	"memoria/internal/domain/model"
 	"net/http"
 	"net/url"
 	"strings"
@@ -14,6 +16,7 @@ import (
 
 func RegisterRoutes(
 	e *echo.Echo,
+	billingHandler billing.Handler,
 	userHandler *handler.UserHandler,
 	groupHandler *handler.GroupHandler,
 	authHandler *handler.AuthHandler,
@@ -109,6 +112,7 @@ func RegisterRoutes(
 
 	// API routes
 	api := e.Group("/api")
+	api.POST("/webhooks/stripe", billingHandler.Webhook)
 
 	// Auth
 	api.POST("/login", authHandler.Login)
@@ -126,6 +130,13 @@ func RegisterRoutes(
 	// Protected routes
 	protected := api.Group("", authMiddleware.RequireAuth)
 	protected.GET("/me", userHandler.GetMe)
+	protected.GET("/me/subscription", func(c echo.Context) error {
+		user, ok := c.Get("user").(*model.User)
+		if !ok || user == nil {
+			return c.NoContent(http.StatusUnauthorized)
+		}
+		return billingHandler.Get(c, user.ID)
+	})
 	protected.PATCH("/me", userHandler.UpdateMe)
 	protected.POST("/invites/:token/accept", inviteHandler.AcceptInvite)
 	protected.POST("/invites/:token/decline", inviteHandler.DeclineInvite)

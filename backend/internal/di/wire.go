@@ -2,6 +2,7 @@ package di
 
 import (
 	"memoria/internal/adapter/auth"
+	"memoria/internal/adapter/billing"
 	"memoria/internal/adapter/email"
 	"memoria/internal/adapter/http"
 	"memoria/internal/adapter/http/handler"
@@ -10,9 +11,11 @@ import (
 	"memoria/internal/adapter/storage"
 	"memoria/internal/config"
 	"memoria/internal/usecase"
+	"os"
 	"time"
 
 	"github.com/labstack/echo/v4"
+	"github.com/stripe/stripe-go/v82"
 )
 
 func BuildServer(cfg config.Config) (*echo.Echo, error) {
@@ -108,8 +111,13 @@ func BuildServer(cfg config.Config) (*echo.Echo, error) {
 	authMiddleware := middleware.NewAuthMiddleware(firebaseAuth, userRepo, groupMemberRepo)
 
 	// Register routes
+	subscriptions := billing.Handler{DB: db, Secret: os.Getenv("STRIPE_WEBHOOK_SECRET"), Price: os.Getenv("STRIPE_PRICE_ID")}
+	if key := os.Getenv("STRIPE_SECRET_KEY"); key != "" {
+		subscriptions.Retrieve = stripe.NewClient(key).V1Subscriptions.Retrieve
+	}
 	http.RegisterRoutes(
 		e,
+		subscriptions,
 		userHandler,
 		groupHandler,
 		authHandler,
