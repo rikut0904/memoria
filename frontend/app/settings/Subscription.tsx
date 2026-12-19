@@ -66,6 +66,12 @@ export default function Subscription() {
     plan.current_period_end &&
     new Date(plan.current_period_end).toLocaleDateString("ja-JP");
 
+  const benefitMessage = plan.complimentary
+    ? manage
+      ? "無料特典が付与されています。既存の契約と請求は継続します。Stripe で契約内容をご確認ください。"
+      : "管理者から無料特典が付与されています。"
+    : "";
+
   async function openStripe() {
     setBusy(true);
     setMessage("");
@@ -92,19 +98,16 @@ export default function Subscription() {
         </h2>
         <p className="mt-2 text-sm leading-6 text-gray-600" role="status">
           {message ||
+            benefitMessage ||
             (pending
               ? "契約状況を確認しています…"
-              : plan.complimentary
-                ? manage
-                  ? "無料特典が付与されています。既存の契約と請求は継続します。Stripe で契約内容をご確認ください。"
-                  : "管理者から無料特典が付与されています。"
-                : premium && end
-                  ? plan.cancel_at_period_end
-                    ? end + " に終了予定"
-                    : "現在の契約期間は " + end + " までです。"
-                  : manage
-                    ? "Stripe でお支払い状況をご確認ください。"
-                    : "Premium の月額料金は、Stripe の申込画面で確認できます。")}
+              : premium && end
+                ? plan.cancel_at_period_end
+                  ? end + " に終了予定"
+                  : "現在の契約期間は " + end + " までです。"
+                : manage
+                  ? "Stripe でお支払い状況をご確認ください。"
+                  : "Premium の月額料金は、Stripe の申込画面で確認できます。")}
         </p>
       </div>
       {!pending && plan.enabled && (!plan.complimentary || manage) && (
