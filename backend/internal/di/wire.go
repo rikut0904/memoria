@@ -96,7 +96,6 @@ func BuildServer(cfg config.Config) (*echo.Echo, error) {
 	groupDataUsecase := usecase.NewGroupDataUsecase(db, s3Service)
 
 	// Handlers
-	userHandler := handler.NewUserHandler(userUsecase)
 	groupHandler := handler.NewGroupHandler(groupUsecase, userUsecase)
 	secureCookie := cfg.AppEnv != "local"
 	authHandler := handler.NewAuthHandler(authUsecase, secureCookie, sessionTTL, cfg.CookieDomain, cfg.EnableLocalStorageAuth)
@@ -117,6 +116,7 @@ func BuildServer(cfg config.Config) (*echo.Echo, error) {
 		subscriptions.Frontend = cfg.FrontendBaseURL
 		subscriptions.Retrieve = subscriptions.Client.V1Subscriptions.Retrieve
 	}
+	userHandler := handler.NewUserHandler(userUsecase, subscriptions)
 	http.RegisterRoutes(
 		e,
 		subscriptions,

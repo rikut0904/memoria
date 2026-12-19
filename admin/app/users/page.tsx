@@ -8,7 +8,29 @@ import { getErrorMessage } from "@/lib/getErrorMessage";
 import GroupSwitchButton from "@/components/GroupSwitchButton";
 import AppHeader from "@/components/AppHeader";
 
+interface Subscription {
+  plan: "free" | "premium";
+  status: string;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+}
+
+function contractLabel(subscription?: Subscription) {
+  if (!subscription) return "未取得";
+  const { status, plan, cancel_at_period_end } = subscription;
+  if (status === "none") return "無料";
+  if (status === "past_due" || status === "unpaid") return "支払い遅延";
+  if (status === "incomplete") return "決済待ち";
+  if (status === "paused") return "一時停止";
+  if (status === "canceled" || status === "incomplete_expired")
+    return "契約終了";
+  if (plan !== "premium") return "要確認";
+  if (status === "trialing") return "無料体験";
+  return cancel_at_period_end ? "解約予定" : "契約中";
+}
+
 interface User {
+  subscription?: Subscription;
   id: number;
   email: string;
   display_name: string;
@@ -24,6 +46,7 @@ type UpdateUserRoleRequest = {
 export default function UsersManagementPage() {
   const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
+  const [filter, setFilter] = useState("すべて");
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
 
@@ -80,6 +103,7 @@ export default function UsersManagementPage() {
       await api.delete(`/users/${userId}`);
       // ユーザーリストを更新
       setUsers(users.filter((u) => u.id !== userId));
+      setFilter("すべて");
       alert("ユーザーを削除しました");
     } catch (error) {
       console.error("Failed to delete user:", error);
@@ -95,6 +119,13 @@ export default function UsersManagementPage() {
     );
   }
 
+  const labels = [
+    ...new Set(users.map((user) => contractLabel(user.subscription))),
+  ];
+  const visible =
+    filter === "すべて"
+      ? users
+      : users.filter((user) => contractLabel(user.subscription) === filter);
   return (
     <div className="min-h-screen admin">
       <AppHeader
@@ -127,48 +158,84 @@ export default function UsersManagementPage() {
           </div>
         </div>
 
-        <div className="mb-6">
-          <h2 className="text-2xl font-semibold text-gray-800">ユーザー管理</h2>
-          <p className="text-gray-600 mt-1">全ユーザーの一覧と管理</p>
+        <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <h2 className="text-2xl font-semibold text-gray-800">
+              ユーザー管理
+            </h2>
+            <p className="text-sm text-gray-600" aria-live="polite">
+              全{users.length}人中 {visible.length}人を表示
+            </p>
+          </div>
+          <label className="flex items-center gap-3 text-sm text-gray-700">
+            契約状況
+            <select
+              value={filter}
+              onChange={(e) => setFilter(e.target.value)}
+              className="rounded-lg border border-gray-300 bg-white px-3 py-2"
+            >
+              {["すべて", ...labels].map((label) => (
+                <option key={label}>{label}</option>
+              ))}
+            </select>
+          </label>
         </div>
 
-        <div className="bg-white rounded-lg shadow overflow-hidden">
-          <table className="min-w-full divide-y divide-gray-200">
-            <thead className="bg-gray-50">
+        <div className="overflow-x-auto rounded-lg border border-gray-200 bg-white">
+          <table className="block w-full text-left text-sm lg:table">
+            <thead className="sr-only lg:not-sr-only bg-gray-50 text-xs text-gray-600">
               <tr>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  ID
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  メールアドレス
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  表示名
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  ロール
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  登録日
-                </th>
-                <th className="px-6 py-3 text-left text-xs font-medium text-gray-500 uppercase tracking-wider">
-                  操作
-                </th>
+                {["ユーザー", "契約状況", "ロール", "登録日", "操作"].map(
+                  (title) => (
+                    <th
+                      key={title}
+                      scope="col"
+                      className="whitespace-nowrap px-4 py-3 font-medium"
+                    >
+                      {title}
+                    </th>
+                  ),
+                )}
               </tr>
             </thead>
-            <tbody className="bg-white divide-y divide-gray-200">
-              {users.map((user) => (
-                <tr key={user.id}>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {user.id}
+            <tbody className="block lg:table-row-group divide-y divide-gray-200">
+              {visible.map((user) => (
+                <tr
+                  key={user.id}
+                  className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 p-4 lg:table-row"
+                >
+                  <td className="col-span-2 break-words lg:px-4 lg:py-4 text-gray-900">
+                    <div className="font-medium">
+                      {user.display_name}{" "}
+                      <span className="text-xs text-gray-500">#{user.id}</span>
+                    </div>
+                    <div className="mt-1 lg:max-w-56 break-all text-xs text-gray-600">
+                      {user.email}
+                    </div>
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {user.email}
+                  <td className="whitespace-nowrap lg:px-4 lg:py-4 text-gray-900">
+                    <div className="flex items-center gap-2 font-medium">
+                      <span
+                        aria-hidden="true"
+                        className={`h-2 w-2 rounded-full ${user.subscription?.plan === "premium" ? "bg-emerald-500" : ["past_due", "unpaid", "incomplete"].includes(user.subscription?.status ?? "") ? "bg-amber-500" : "bg-gray-400"}`}
+                      />
+                      {contractLabel(user.subscription)}
+                    </div>
+                    {user.subscription?.current_period_end &&
+                      user.subscription.plan === "premium" && (
+                        <div className="mt-1 text-xs text-gray-600">
+                          {user.subscription.cancel_at_period_end
+                            ? "終了予定"
+                            : "期間末"}{" "}
+                          {new Date(
+                            user.subscription.current_period_end,
+                          ).toLocaleDateString("ja-JP", {
+                            timeZone: "Asia/Tokyo",
+                          })}
+                        </div>
+                      )}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-900">
-                    {user.display_name}
-                  </td>
-                  <td className="px-6 py-4 whitespace-nowrap">
+                  <td className="lg:px-4 lg:py-4 whitespace-nowrap">
                     {user.role === "admin" ? (
                       <span className="px-2 inline-flex text-xs leading-5 font-semibold rounded-full bg-green-100 text-green-800">
                         管理者
@@ -179,10 +246,11 @@ export default function UsersManagementPage() {
                       </span>
                     )}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm text-gray-500">
+                  <td className="lg:px-4 lg:py-4 whitespace-nowrap text-xs text-gray-500">
+                    <span className="lg:hidden">登録日 </span>
                     {new Date(user.created_at).toLocaleDateString("ja-JP")}
                   </td>
-                  <td className="px-6 py-4 whitespace-nowrap text-sm font-medium space-x-2">
+                  <td className="lg:px-4 lg:py-4 whitespace-nowrap text-sm font-medium space-x-3">
                     {user.role === "admin" ? (
                       <button
                         onClick={() => handleRoleChange(user.id, "member")}

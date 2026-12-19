@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net/http"
 
+	"memoria/internal/adapter/billing"
 	"memoria/internal/domain/model"
 	"memoria/internal/usecase"
 
@@ -11,12 +12,14 @@ import (
 )
 
 type UserHandler struct {
+	billing     billing.Handler
 	userUsecase *usecase.UserUsecase
 }
 
-func NewUserHandler(userUsecase *usecase.UserUsecase) *UserHandler {
+func NewUserHandler(userUsecase *usecase.UserUsecase, subscriptions billing.Handler) *UserHandler {
 	return &UserHandler{
 		userUsecase: userUsecase,
+		billing:     subscriptions,
 	}
 }
 
@@ -87,9 +90,23 @@ func (h *UserHandler) GetAllUsers(c echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, err.Error())
 	}
 
-	response := make([]UserResponse, len(users))
+	statuses, err := h.billing.Statuses(c.Request().Context(), nil)
+	if err != nil {
+		return echo.NewHTTPError(http.StatusInternalServerError, "subscription lookup failed")
+	}
+	c.Response().Header().Set("Cache-Control", "private, no-store")
+	type adminUser struct {
+		UserResponse
+		Subscription billing.Status `json:"subscription"`
+	}
+	response := make([]adminUser, len(users))
 	for i, user := range users {
-		response[i] = UserResponse{
+		status, ok := statuses[user.ID]
+		if !ok {
+			status = billing.Status{Plan: "free", Status: "none"}
+		}
+		response[i].Subscription = status
+		response[i].UserResponse = UserResponse{
 			ID:          user.ID,
 			Email:       user.Email,
 			DisplayName: user.DisplayName,
