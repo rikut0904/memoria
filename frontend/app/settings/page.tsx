@@ -13,6 +13,7 @@ import api from "@/lib/api";
 import { getErrorMessage } from "@/lib/getErrorMessage";
 import { buildLoginUrl, getCurrentPathWithQuery } from "@/lib/backPath";
 import AppHeader from "@/components/AppHeader";
+import Subscription from "./Subscription";
 
 interface User {
   email: string;
@@ -368,6 +369,8 @@ export default function SettingsPage() {
             </div>
           </div>
         </section>
+
+        {user && <Subscription />}
 
         <section className="grid gap-5 md:grid-cols-2">
           <div className="card flex flex-col border border-primary-100 bg-white">
