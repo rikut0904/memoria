@@ -124,15 +124,47 @@ func (s subscription) status(now time.Time) Status {
 	return Status{plan, s.Status, &s.CurrentPeriodEnd, s.CancelAtPeriodEnd}
 }
 
+// Statuses returns the current entitlement per customer in one query.
+// A nil user ID is reserved for the administrator's user list.
+func (h Handler) Statuses(ctx context.Context, userID *uint) (map[uint]Status, error) {
+	now := time.Now()
+	var rows []struct {
+		UserID            uint
+		Status            string
+		CurrentPeriodEnd  time.Time
+		CancelAtPeriodEnd bool
+	}
+	q := h.DB.WithContext(ctx).Table("billing_subscriptions AS s").
+		Select("DISTINCT ON (b.user_id) b.user_id, s.status, s.current_period_end, s.cancel_at_period_end").
+		Joins("JOIN billing_customers AS b ON b.customer_id = s.customer_id")
+	if userID != nil {
+		q = q.Where("b.user_id = ?", *userID)
+	}
+	err := q.Order("b.user_id, (s.status IN ('active','trialing') AND s.current_period_end > CURRENT_TIMESTAMP) DESC").
+		Order("s.status NOT IN ('canceled','incomplete_expired') DESC, s.current_period_end DESC, s.subscription_id DESC").Scan(&rows).Error
+	if err != nil {
+		return nil, err
+	}
+	result := make(map[uint]Status, len(rows))
+	for _, r := range rows {
+		s := subscription{Status: r.Status, CurrentPeriodEnd: r.CurrentPeriodEnd, CancelAtPeriodEnd: r.CancelAtPeriodEnd}
+		result[r.UserID] = s.status(now)
+	}
+	return result, nil
+}
+
 func (h Handler) Get(c echo.Context, userID uint) error {
-	var s subscription
-	err := h.DB.WithContext(c.Request().Context()).Table("billing_subscriptions AS s").Select("s.*").Joins("JOIN billing_customers AS b ON b.customer_id = s.customer_id").Where("b.user_id = ?", userID).Order("(s.status IN ('active','trialing') AND s.current_period_end > CURRENT_TIMESTAMP) DESC, s.current_period_end DESC").Take(&s).Error
-	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+	statuses, err := h.Statuses(c.Request().Context(), &userID)
+	if err != nil {
 		return c.NoContent(500)
+	}
+	status, ok := statuses[userID]
+	if !ok {
+		status = Status{Plan: "free", Status: "none"}
 	}
 	c.Response().Header().Set("Cache-Control", "private, no-store")
 	return c.JSON(http.StatusOK, struct {
 		Status
 		Enabled bool `json:"enabled"`
-	}{s.status(time.Now()), h.ready()})
+	}{status, h.ready()})
 }

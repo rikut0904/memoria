@@ -1,7 +1,10 @@
 package billing_test
 
 import (
+	"encoding/json"
 	"fmt"
+	"memoria/internal/adapter/http/handler"
+	"memoria/internal/usecase"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -93,4 +96,37 @@ func TestBillingFlow(t *testing.T) {
 		}
 	}
 	session(true)
+	// A canceled record with a later end date must not hide a current plan.
+	for _, q := range []string{
+		"INSERT INTO billing_subscriptions VALUES ('sub_old','cus_1','canceled',now()+interval '30 days',false)",
+		"INSERT INTO users (id,firebase_uid,email,role) VALUES (2,'other','other@example.org','member'),(3,'third','third@example.org','member')",
+		"INSERT INTO billing_customers VALUES (3,'cus_3')",
+		"INSERT INTO billing_subscriptions VALUES ('sub_older','cus_3','canceled',now()+interval '30 days',false)",
+		"INSERT INTO billing_subscriptions VALUES ('sub_late','cus_3','past_due',now()+interval '7 days',false)",
+	} {
+		if err := tx.Exec(q).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	admin := handler.NewUserHandler(usecase.NewUserUsecase(persistence.NewUserRepository(tx), nil), h)
+	w := httptest.NewRecorder()
+	if err := admin.GetAllUsers(e.NewContext(httptest.NewRequest("GET", "/api/users", nil), w)); err != nil {
+		t.Fatal(err)
+	}
+	var users []struct {
+		ID           uint
+		Subscription billing.Status
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &users); err != nil {
+		t.Fatal(err)
+	}
+	if len(users) != 3 || strings.Contains(w.Body.String(), "cus_") || strings.Contains(w.Body.String(), "sub_") || w.Header().Get("Cache-Control") != "private, no-store" {
+		t.Fatal("unexpected admin response", w.Body.String())
+	}
+	for _, u := range users {
+		want := map[uint]string{1: "active", 2: "none", 3: "past_due"}[u.ID]
+		if u.Subscription.Status != want || (u.Subscription.Plan == "premium") != (u.ID == 1) {
+			t.Errorf("wrong status for %d: %+v", u.ID, u.Subscription)
+		}
+	}
 }
