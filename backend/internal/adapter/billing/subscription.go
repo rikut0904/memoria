@@ -107,10 +107,11 @@ func project(s *stripe.Subscription, id, customerID, price string) (*subscriptio
 }
 
 type Status struct {
-	Plan   string     `json:"plan"`
-	Status string     `json:"status"`
-	End    *time.Time `json:"current_period_end"`
-	Cancel bool       `json:"cancel_at_period_end"`
+	Complimentary bool       `json:"complimentary"`
+	Plan          string     `json:"plan"`
+	Status        string     `json:"status"`
+	End           *time.Time `json:"current_period_end"`
+	Cancel        bool       `json:"cancel_at_period_end"`
 }
 
 func (s subscription) status(now time.Time) Status {
@@ -121,7 +122,7 @@ func (s subscription) status(now time.Time) Status {
 	if (s.Status == "active" || s.Status == "trialing") && s.CurrentPeriodEnd.After(now) {
 		plan = "premium"
 	}
-	return Status{plan, s.Status, &s.CurrentPeriodEnd, s.CancelAtPeriodEnd}
+	return Status{Plan: plan, Status: s.Status, End: &s.CurrentPeriodEnd, Cancel: s.CancelAtPeriodEnd}
 }
 
 // Statuses returns the current entitlement per customer in one query.
@@ -149,6 +150,23 @@ func (h Handler) Statuses(ctx context.Context, userID *uint) (map[uint]Status, e
 	for _, r := range rows {
 		s := subscription{Status: r.Status, CurrentPeriodEnd: r.CurrentPeriodEnd, CancelAtPeriodEnd: r.CancelAtPeriodEnd}
 		result[r.UserID] = s.status(now)
+	}
+	var granted []uint
+	grants := h.DB.WithContext(ctx).Table("complimentary_premium").Where("enabled")
+	if userID != nil {
+		grants = grants.Where("user_id = ?", *userID)
+	}
+	if err := grants.Pluck("user_id", &granted).Error; err != nil {
+		return nil, err
+	}
+	for _, id := range granted {
+		status := result[id]
+		if status.Status == "" {
+			status.Status = "none"
+		}
+		status.Plan = "premium"
+		status.Complimentary = true
+		result[id] = status
 	}
 	return result, nil
 }

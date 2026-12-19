@@ -30,6 +30,15 @@ func (h Handler) Session(portal bool) echo.HandlerFunc {
 		ctx, cancel := context.WithTimeout(c.Request().Context(), 15*time.Second)
 		defer cancel()
 		db := h.DB.WithContext(ctx)
+		if !portal {
+			granted, err := hasComplimentary(db, u.ID)
+			if err != nil {
+				return c.NoContent(500)
+			}
+			if granted {
+				return c.NoContent(http.StatusConflict)
+			}
+		}
 		var owner customer
 		err := db.Table("billing_customers").Where("user_id = ?", u.ID).Take(&owner).Error
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -61,6 +70,18 @@ func (h Handler) Session(portal bool) echo.HandlerFunc {
 		} else {
 			// Serialize attempts across tabs, including the first request after signup.
 			err = db.Transaction(func(tx *gorm.DB) error {
+				// Serialize the final entitlement check with administrative grants.
+				var locked uint
+				if err := tx.Raw("SELECT id FROM users WHERE id = ? FOR UPDATE", u.ID).Row().Scan(&locked); err != nil {
+					return err
+				}
+				granted, err := hasComplimentary(tx, u.ID)
+				if err != nil {
+					return err
+				}
+				if granted {
+					return errSubscribed
+				}
 				var current customer
 				if err := tx.Table("billing_customers").Clauses(clause.Locking{Strength: "UPDATE"}).Where("user_id = ?", u.ID).Take(&current).Error; err != nil {
 					return err
@@ -119,4 +140,10 @@ func (h Handler) checkout(ctx context.Context, id, settings string) (string, err
 
 func (h Handler) ready() bool {
 	return h.Client != nil && h.Secret != "" && h.Price != "" && h.Frontend != ""
+}
+
+func hasComplimentary(db *gorm.DB, userID uint) (bool, error) {
+	var granted bool
+	err := db.Raw("SELECT EXISTS (SELECT 1 FROM complimentary_premium WHERE user_id = ? AND enabled)", userID).Scan(&granted).Error
+	return granted, err
 }

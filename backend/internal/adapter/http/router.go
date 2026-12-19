@@ -215,5 +215,6 @@ func RegisterRoutes(
 	admin.GET("/users", userHandler.GetAllUsers)
 	admin.GET("/users/:id", userHandler.GetUser)
 	admin.PATCH("/users/:id/role", userHandler.UpdateUserRole)
+	admin.PATCH("/users/:id/complimentary-premium", billingHandler.SetComplimentary)
 	admin.DELETE("/users/:id", userHandler.DeleteUser)
 }
