@@ -9,6 +9,7 @@ import GroupSwitchButton from "@/components/GroupSwitchButton";
 import AppHeader from "@/components/AppHeader";
 
 interface Subscription {
+  complimentary: boolean;
   plan: "free" | "premium";
   status: string;
   current_period_end: string | null;
@@ -18,7 +19,8 @@ interface Subscription {
 function contractLabel(subscription?: Subscription) {
   if (!subscription) return "未取得";
   const { status, plan, cancel_at_period_end } = subscription;
-  if (status === "none") return "無料";
+  if (status === "none")
+    return subscription.complimentary ? "有料契約なし" : "無料";
   if (status === "past_due" || status === "unpaid") return "支払い遅延";
   if (status === "incomplete") return "決済待ち";
   if (status === "paused") return "一時停止";
@@ -46,6 +48,7 @@ type UpdateUserRoleRequest = {
 export default function UsersManagementPage() {
   const router = useRouter();
   const [users, setUsers] = useState<User[]>([]);
+  const [saving, setSaving] = useState<number | null>(null);
   const [filter, setFilter] = useState("すべて");
   const [loading, setLoading] = useState(true);
   const [currentUser, setCurrentUser] = useState<User | null>(null);
@@ -73,6 +76,32 @@ export default function UsersManagementPage() {
 
     fetchUsers();
   }, [router]);
+
+  const togglePremium = async (user: User) => {
+    const enabled = !user.subscription?.complimentary;
+    const action = enabled ? "付与" : "解除";
+    if (
+      !confirm(
+        `${user.email} の無料 Premium 特典を${action}しますか？\n既存の Stripe 契約と請求は変更されません。`,
+      )
+    )
+      return;
+    setSaving(user.id);
+    try {
+      await api.patch(`/users/${user.id}/complimentary-premium`, { enabled });
+      try {
+        const response = await api.get<User[]>("/users");
+        setUsers(response.data);
+        setFilter("すべて");
+      } catch {
+        alert("特典を更新しました。一覧を再読み込みしてください。");
+      }
+    } catch (error) {
+      alert(getErrorMessage(error, "無料特典を更新できませんでした"));
+    } finally {
+      setSaving(null);
+    }
+  };
 
   const handleRoleChange = async (userId: number, newRole: string) => {
     if (!confirm(`このユーザーのロールを「${newRole}」に変更しますか？`)) {
@@ -125,7 +154,9 @@ export default function UsersManagementPage() {
   const visible =
     filter === "すべて"
       ? users
-      : users.filter((user) => contractLabel(user.subscription) === filter);
+      : filter === "特典付与中"
+        ? users.filter((user) => user.subscription?.complimentary)
+        : users.filter((user) => contractLabel(user.subscription) === filter);
   return (
     <div className="min-h-screen admin">
       <AppHeader
@@ -174,7 +205,7 @@ export default function UsersManagementPage() {
               onChange={(e) => setFilter(e.target.value)}
               className="rounded-lg border border-gray-300 bg-white px-3 py-2"
             >
-              {["すべて", ...labels].map((label) => (
+              {["すべて", "特典付与中", ...labels].map((label) => (
                 <option key={label}>{label}</option>
               ))}
             </select>
@@ -222,7 +253,9 @@ export default function UsersManagementPage() {
                       {contractLabel(user.subscription)}
                     </div>
                     {user.subscription?.current_period_end &&
-                      user.subscription.plan === "premium" && (
+                      ["active", "trialing"].includes(
+                        user.subscription.status,
+                      ) && (
                         <div className="mt-1 text-xs text-gray-600">
                           {user.subscription.cancel_at_period_end
                             ? "終了予定"
@@ -234,6 +267,25 @@ export default function UsersManagementPage() {
                           })}
                         </div>
                       )}
+                    {user.subscription?.complimentary && (
+                      <p className="mt-1 text-xs font-medium text-purple-700">
+                        無料特典あり
+                      </p>
+                    )}
+                    {user.subscription && (
+                      <button
+                        type="button"
+                        disabled={saving !== null}
+                        className="mt-1 py-1 text-xs text-purple-700 underline underline-offset-4 disabled:opacity-50"
+                        onClick={() => togglePremium(user)}
+                      >
+                        {saving === user.id
+                          ? "更新中…"
+                          : user.subscription.complimentary
+                            ? "無料特典を解除"
+                            : "無料特典を付与"}
+                      </button>
+                    )}
                   </td>
                   <td className="lg:px-4 lg:py-4 whitespace-nowrap">
                     {user.role === "admin" ? (

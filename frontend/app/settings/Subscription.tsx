@@ -6,6 +6,7 @@ import api from "@/lib/api";
 
 type Plan = {
   enabled: boolean;
+  complimentary: boolean;
   plan: "free" | "premium";
   status: string;
   current_period_end: string | null;
@@ -56,7 +57,7 @@ export default function Subscription() {
   }, []);
 
   if (!plan) return message ? <p role="alert">{message}</p> : null;
-  if (!plan.enabled) return null;
+  if (!plan.enabled && !plan.complimentary) return null;
   const manage = !["none", "canceled", "incomplete_expired"].includes(
     plan.status,
   );
@@ -93,16 +94,20 @@ export default function Subscription() {
           {message ||
             (pending
               ? "契約状況を確認しています…"
-              : premium && end
-                ? plan.cancel_at_period_end
-                  ? end + " に終了予定"
-                  : "現在の契約期間は " + end + " までです。"
-                : manage
-                  ? "Stripe でお支払い状況をご確認ください。"
-                  : "Premium の月額料金は、Stripe の申込画面で確認できます。")}
+              : plan.complimentary
+                ? manage
+                  ? "無料特典が付与されています。既存の契約と請求は継続します。Stripe で契約内容をご確認ください。"
+                  : "管理者から無料特典が付与されています。"
+                : premium && end
+                  ? plan.cancel_at_period_end
+                    ? end + " に終了予定"
+                    : "現在の契約期間は " + end + " までです。"
+                  : manage
+                    ? "Stripe でお支払い状況をご確認ください。"
+                    : "Premium の月額料金は、Stripe の申込画面で確認できます。")}
         </p>
       </div>
-      {!pending && (
+      {!pending && plan.enabled && (!plan.complimentary || manage) && (
         <button
           type="button"
           disabled={busy}
